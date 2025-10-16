@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Circle Minigame Simulator - Funcional</title>
+<style>
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background: #1e1e1e;
+    margin: 0;
+    font-family: Arial, sans-serif;
+    color: #fff;
+  }
+  canvas {
+    background: #222;
+    border-radius: 50%;
+  }
+  #info {
+    position: absolute;
+    top: 20px;
+    text-align: center;
+    width: 100%;
+  }
+  #info h1 { margin:0; font-size:24px; }
+  #info p { margin:5px 0; }
+</style>
+</head>
+<body>
+<div id="info">
+  <h1>Circle Minigame Simulator</h1>
+  <p id="level">Nivel: 5</p>
+  <p id="message"></p>
+</div>
+<canvas id="gameCanvas" width="400" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let level = 5;
+let angle = 0;
+let speed = 0.05; // velocidad constante
+let circleRadius = 150;
+let baseGreenSize = Math.PI/6;
+let greenZoneSize = baseGreenSize;
+let greenStart = Math.random()*Math.PI*2;
+
+let messageEl = document.getElementById('message');
+let levelEl = document.getElementById('level');
+
+// Sonido embebido simple
+const audio = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YYQAAAAA");
+
+// Función para normalizar ángulo entre 0 y 2π
+function normalizeAngle(a){
+    while(a < 0) a += Math.PI*2;
+    while(a >= Math.PI*2) a -= Math.PI*2;
+    return a;
+}
+
+// Dibuja el círculo, zona verde y barra roja
+function drawCircle(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // círculo base
+    ctx.beginPath();
+    ctx.arc(canvas.width/2, canvas.height/2, circleRadius, 0, Math.PI*2);
+    ctx.strokeStyle = '#555';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    // zona verde
+    ctx.beginPath();
+    ctx.arc(canvas.width/2, canvas.height/2, circleRadius, greenStart, greenStart+greenZoneSize);
+    ctx.strokeStyle = '#0f0';
+    ctx.lineWidth = 12;
+    ctx.stroke();
+
+    // barra roja
+    let barX = canvas.width/2 + circleRadius * Math.cos(angle);
+    let barY = canvas.height/2 + circleRadius * Math.sin(angle);
+    ctx.beginPath();
+    ctx.moveTo(canvas.width/2, canvas.height/2);
+    ctx.lineTo(barX, barY);
+    ctx.strokeStyle = '#f00';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+}
+
+// Animación continua
+function update(){
+    angle = normalizeAngle(angle + speed);
+    drawCircle();
+    requestAnimationFrame(update);
+}
+
+// Función al presionar espacio
+document.addEventListener('keydown',(e)=>{
+    if(e.code==='Space') checkHit();
+});
+
+// Verificación acierto/fallo
+function checkHit(){
+    let currentAngle = normalizeAngle(angle);
+    let start = greenStart;
+    let end = normalizeAngle(greenStart + greenZoneSize);
+
+    let hit=false;
+
+    // Ajuste si la zona cruza 2π
+    if(greenStart + greenZoneSize > Math.PI*2){
+        if(currentAngle>=greenStart || currentAngle<=end) hit=true;
+    }else{
+        if(currentAngle>=start && currentAngle<=end) hit=true;
+    }
+
+    if(hit){
+        // acierto
+        level--;
+        if(level<1){
+            messageEl.textContent="¡Completado!";
+            level=5;
+            circleRadius=150;
+            greenZoneSize=baseGreenSize;
+        }else{
+            messageEl.textContent="¡Correcto!";
+            circleRadius=Math.max(15, circleRadius-15); // nunca menor a 15
+            greenZoneSize=baseGreenSize*(0.5+level/10);
+        }
+        greenStart=Math.random()*Math.PI*2;
+        audio.play();
+    }else{
+        // fallo
+        messageEl.textContent="Fallaste, volviendo al nivel anterior!";
+        if(level<5){
+            level++;
+            circleRadius=Math.min(150, circleRadius+15);
+            greenZoneSize=baseGreenSize*(0.5+level/10);
+        }
+        greenStart=Math.random()*Math.PI*2;
+    }
+
+    speed*=-1; // cambia dirección
+    levelEl.textContent="Nivel: "+level;
+}
+
+// Inicia juego
+update();
+</script>
+</body>
+</html>
